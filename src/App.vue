@@ -1,56 +1,59 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
-import ReceiptList from './components/ReceiptList.vue'
-import { fetchReceipts } from './api/receipts'
-import type { Receipt } from './types/receipt'
+import { watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { auth, setSession } from './auth'
+import { logout } from './api/auth'
 
-const receipts = ref<Receipt[]>([])
-const loading = ref(true)
-const error = ref<string | null>(null)
-// Nummer des gerade gespeicherten Belegs, mitgegeben von ReceiptForm über router.push({ state })
-const savedNumber = (window.history.state as { saved?: string } | null)?.saved
+const route = useRoute()
+const router = useRouter()
 
-async function loadReceipts() {
-  loading.value = true
-  error.value = null
-  try {
-    receipts.value = await fetchReceipts()
-  } catch {
-    error.value = 'Die Belege konnten nicht geladen werden. Bitte versuche es erneut.'
-  } finally {
-    loading.value = false
-  }
+let signingOut = false
+
+// UC-01: Sitzung beenden und Startseite zeigen
+async function signOut() {
+  signingOut = true
+  await logout().catch(() => {}) // auch ohne erreichbares Backend lokal abmelden
+  setSession(null)
+  await router.push({ name: 'home' })
+  signingOut = false
 }
 
-onMounted(loadReceipts)
+// Token abgelaufen (das Backend antwortet mit 401): geschützte Seiten wieder sperren
+watch(
+  () => auth.session,
+  (session) => {
+    if (!session && !signingOut && route.meta.requiresAuth) {
+      router.push({ name: 'login', query: { weiter: route.fullPath } })
+    }
+  },
+)
 </script>
 
 <template>
   <header class="app-header">
     <div class="container">
-      <span class="logo">Eigenbeleg Generator</span>
+      <RouterLink to="/" class="logo">Eigenbeleg Generator</RouterLink>
+      <nav aria-label="Hauptnavigation">
+        <RouterLink to="/belege/neu?typ=allgemein">Neuer Beleg</RouterLink>
+        <template v-if="auth.session">
+          <RouterLink to="/belege">Meine Belege</RouterLink>
+          <RouterLink to="/einstellungen/firma">Firmendaten</RouterLink>
+        </template>
+        <div class="account">
+          <template v-if="auth.session">
+            <span data-test="user-email">{{ auth.session.email }}</span>
+            <button type="button" data-test="logout" @click="signOut">Abmelden</button>
+          </template>
+          <template v-else>
+            <RouterLink to="/anmelden">Anmelden</RouterLink>
+            <RouterLink to="/registrieren">Registrieren</RouterLink>
+          </template>
+        </div>
+      </nav>
     </div>
   </header>
 
-  <main class="container">
-    <h1>Meine Belege</h1>
-    <nav class="actions">
-      <RouterLink to="/belege/neu?typ=allgemein">Neuer Eigenbeleg</RouterLink>
-      <RouterLink to="/belege/neu?typ=ankauf">Neuer Ankaufbeleg</RouterLink>
-    </nav>
-    <p v-if="savedNumber" class="status success" role="status" data-test="saved">
-      Beleg {{ savedNumber }} gespeichert.
-    </p>
-    <p v-if="loading" class="status" data-test="loading">
-      Belege werden geladen … Beim ersten Aufruf kann das bis zu einer Minute dauern.
-    </p>
-    <div v-else-if="error" class="status error" role="alert" data-test="error">
-      <p>{{ error }}</p>
-      <button type="button" @click="loadReceipts">Erneut laden</button>
-    </div>
-    <ReceiptList v-else :receipts="receipts" />
-  </main>
+  <RouterView :key="route.fullPath" />
 </template>
 
 <style>
@@ -117,6 +120,7 @@ body {
 }
 
 .logo {
+  text-decoration: none;
   font-weight: 700;
   font-size: 1.1rem;
   color: var(--accent);
@@ -154,6 +158,89 @@ h1 {
   border-color: var(--accent);
 }
 
+/* Formulare (Belegformular, Anmeldung, Firmendaten) */
+.form {
+  display: grid;
+  gap: 1rem;
+  max-width: 640px;
+  margin-top: 1rem;
+}
+
+.form label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.form input,
+.form textarea,
+.form select {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.form [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.form small,
+.hint {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.field-error {
+  font-weight: 400;
+  color: var(--error);
+  font-size: 0.9rem;
+}
+
+/* Hauptschaltfläche und gleich aussehende Links */
+.button,
+.form button[type='submit'] {
+  display: inline-block;
+  justify-self: start;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--surface);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Zweitrangige Schaltfläche */
+.button.secondary,
+.status button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.button.danger {
+  background: var(--error);
+  color: var(--surface);
+  border: none;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -161,22 +248,47 @@ h1 {
   margin: 0.75rem 0 0.5rem;
 }
 
-.actions a {
-  padding: 0.45rem 0.9rem;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--surface);
+.app-header .container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+
+.app-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex: 1;
+}
+
+.app-header nav a {
+  color: var(--text);
   text-decoration: none;
+}
+
+.app-header nav a.router-link-active {
+  color: var(--accent);
   font-weight: 600;
 }
 
-.status button {
+.app-header .account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.app-header .account button {
   font: inherit;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid var(--accent);
+  background: none;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--surface);
-  color: var(--accent);
+  padding: 0.25rem 0.7rem;
+  color: var(--text);
   cursor: pointer;
 }
 </style>

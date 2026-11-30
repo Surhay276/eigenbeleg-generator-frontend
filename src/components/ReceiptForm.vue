@@ -1,14 +1,30 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { createReceipt, ValidationError } from '@/api/receipts'
-import type { PaymentMethod, ReceiptType, VatRate } from '@/types/receipt'
-import { paymentMethodLabel, parseEuroToCents, vatRateLabel } from '@/utils/format'
+import { createGuestPdf, createReceipt, fetchReceipt, updateReceipt } from '@/api/receipts'
+import { ValidationError } from '@/api/http'
+import { fetchProfile } from '@/api/company'
+import { auth } from '@/auth'
+import type { PaymentMethod, ReceiptInput, ReceiptType, VatRate } from '@/types/receipt'
+import {
+  centsToEuroInput,
+  paymentMethodLabel,
+  parseEuroToCents,
+  vatRateLabel,
+} from '@/utils/format'
+import { saveFile } from '@/utils/download'
 
-const props = defineProps<{ type: ReceiptType }>()
+// UC-03 und UC-04: Nutzer speichern den Beleg, Gäste erhalten nur das PDF; mit id bearbeitet das Formular (UC-08)
+const props = withDefaults(defineProps<{ type?: ReceiptType; id?: string }>(), {
+  type: 'ALLGEMEIN',
+  id: undefined,
+})
 const router = useRouter()
 
-const isPurchase = computed(() => props.type === 'ANKAUF')
+const receiptType = ref<ReceiptType>(props.type)
+const isPurchase = computed(() => receiptType.value === 'ANKAUF')
+const isGuest = computed(() => !auth.session)
+const isEdit = !!props.id
 // Heutiges Datum in der Zeitzone des Browsers als "JJJJ-MM-TT" (schwedisches Format ist ISO)
 const today = new Date().toLocaleDateString('sv-SE')
 
@@ -23,64 +39,152 @@ const form = reactive({
   vatRate: (isPurchase.value ? 'OHNE_UST' : 'REGELSATZ_19') as VatRate,
   reason: isPurchase.value ? 'Ankauf von Privatperson ohne Rechnung' : '',
   paymentMethod: 'BAR' as PaymentMethod,
+  // nur für Gäste
+  issuerName: '',
+  issuerAddress: '',
+  number: '',
 })
+const logo = ref<File | null>(null)
 
 const errors = ref<Record<string, string>>({})
 const saveError = ref<string | null>(null)
 const saving = ref(false)
+const loading = ref(isEdit)
+const profileMissing = ref(false)
+const guestDone = ref(false)
+
+// UC-03, 5c: Eingaben überstehen das Anmelden oder Registrieren zwischendurch
+const draftKey = `beleg-entwurf-${props.type}`
+if (!isEdit) {
+  try {
+    Object.assign(form, JSON.parse(sessionStorage.getItem(draftKey) ?? '{}'))
+  } catch {
+    // kein oder kaputter Entwurf
+  }
+  watch(form, () => {
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(form))
+    } catch {
+      // ohne Speicher geht nur der Entwurf verloren
+    }
+  })
+}
+
+onMounted(async () => {
+  try {
+    if (isEdit) {
+      const receipt = await fetchReceipt(props.id!)
+      receiptType.value = receipt.type
+      Object.assign(form, {
+        ...receipt,
+        payeeAddress: receipt.payeeAddress ?? '',
+        amount: centsToEuroInput(receipt.amountCents),
+      })
+    } else if (!isGuest.value) {
+      // UC-02, 6a: ohne Firmendaten kann der Beleg nicht gespeichert werden
+      profileMissing.value = (await fetchProfile()) === null
+    }
+  } catch {
+    saveError.value = 'Die Daten konnten nicht geladen werden.'
+  } finally {
+    loading.value = false
+  }
+})
 
 const labels = computed(() =>
   isPurchase.value
     ? {
-        title: 'Neuer Ankaufbeleg',
+        title: isEdit ? 'Ankaufbeleg bearbeiten' : 'Neuer Ankaufbeleg',
         paymentDate: 'Kaufdatum',
         payeeName: 'Name des Verkäufers',
+        payeeNameHelp: 'Von wem hast du die Ware gekauft?',
         payeeAddress: 'Anschrift des Verkäufers',
         description: 'Gekaufter Artikel',
+        descriptionHelp: 'Möglichst mit Modell oder Seriennummer',
         amount: 'Kaufpreis (brutto, in Euro)',
       }
     : {
-        title: 'Neuer Eigenbeleg',
+        title: isEdit ? 'Eigenbeleg bearbeiten' : 'Neuer Eigenbeleg',
         paymentDate: 'Datum der Zahlung',
         payeeName: 'Zahlungsempfänger',
+        payeeNameHelp: 'Wer hat das Geld bekommen?',
         payeeAddress: 'Anschrift des Empfängers (empfohlen)',
         description: 'Art der Aufwendung',
+        descriptionHelp: 'Wofür war die Zahlung, z. B. Parkgebühr Kundentermin?',
         amount: 'Betrag (brutto, in Euro)',
       },
 )
 
+function chooseLogo(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0] ?? null
+  const valid =
+    !file || (['image/png', 'image/jpeg'].includes(file.type) && file.size <= 1024 * 1024)
+  errors.value = {
+    ...errors.value,
+    logo: valid ? '' : 'Das Logo muss ein PNG- oder JPG-Bild mit höchstens 1 MB sein.',
+  }
+  logo.value = valid ? file : null
+}
+
 async function save() {
   errors.value = {}
   saveError.value = null
+  guestDone.value = false
 
   const amountCents = parseEuroToCents(form.amount)
   if (amountCents === null || amountCents <= 0) {
     errors.value = { amountCents: 'Bitte einen Betrag größer als 0 eingeben, z. B. 4,50.' }
     return
   }
+  const input: ReceiptInput = {
+    type: receiptType.value,
+    paymentDate: form.paymentDate,
+    issueDate: form.issueDate,
+    payeeName: form.payeeName,
+    payeeAddress: form.payeeAddress.trim() || null,
+    description: form.description,
+    amountCents,
+    vatRate: form.vatRate,
+    reason: form.reason,
+    paymentMethod: form.paymentMethod,
+  }
 
   saving.value = true
   try {
-    const saved = await createReceipt({
-      type: props.type,
-      paymentDate: form.paymentDate,
-      issueDate: form.issueDate,
-      payeeName: form.payeeName,
-      payeeAddress: form.payeeAddress.trim() || null,
-      description: form.description,
-      amountCents,
-      vatRate: form.vatRate,
-      reason: form.reason,
-      paymentMethod: form.paymentMethod,
-    })
-    // Zurück zur Liste; sie lädt neu und zeigt den Beleg. Die Nummer geht für die Erfolgsmeldung mit.
-    await router.push({ name: 'receipts', state: { saved: saved.number } })
+    if (isEdit) {
+      await updateReceipt(props.id!, input)
+      await router.push({ name: 'receipt', params: { id: props.id }, state: { updated: true } })
+    } else if (isGuest.value) {
+      const pdf = await createGuestPdf(
+        {
+          ...input,
+          issuerName: form.issuerName,
+          issuerAddress: form.issuerAddress,
+          number: form.number.trim() || null,
+        },
+        logo.value,
+      )
+      saveFile(pdf, `Eigenbeleg-${form.issueDate}.pdf`)
+      guestDone.value = true
+    } else {
+      const saved = await createReceipt(input)
+      sessionStorage.removeItem(draftKey)
+      // Detailansicht des neuen Belegs mit Erfolgsmeldung (UC-03, Schritt 6)
+      await router.push({
+        name: 'receipt',
+        params: { id: saved.id },
+        state: { saved: saved.number },
+      })
+    }
   } catch (e) {
     if (e instanceof ValidationError) {
       errors.value = e.fieldErrors
+      profileMissing.value = !!e.fieldErrors.profile
     } else {
       // Eingaben bleiben erhalten (UC-03, 5a)
-      saveError.value = 'Speichern fehlgeschlagen, bitte erneut versuchen.'
+      saveError.value = isGuest.value
+        ? 'PDF konnte nicht erstellt werden.'
+        : 'Speichern fehlgeschlagen, bitte erneut versuchen.'
     }
   } finally {
     saving.value = false
@@ -90,10 +194,71 @@ async function save() {
 
 <template>
   <main class="container">
-    <RouterLink to="/" class="back">← Meine Belege</RouterLink>
+    <RouterLink v-if="!isGuest" to="/belege" class="back">← Meine Belege</RouterLink>
     <h1>{{ labels.title }}</h1>
 
-    <form class="receipt-form" @submit.prevent="save">
+    <nav v-if="!isEdit" class="type-switch" aria-label="Belegart">
+      <RouterLink to="/belege/neu?typ=allgemein" :class="{ active: !isPurchase }">
+        Allgemeiner Eigenbeleg
+      </RouterLink>
+      <RouterLink to="/belege/neu?typ=ankauf" :class="{ active: isPurchase }">
+        Ankauf von Privat
+      </RouterLink>
+    </nav>
+
+    <p v-if="isGuest" class="status" data-test="guest-hint">
+      Du nutzt die Seite als Gast. Der Beleg wird nicht gespeichert und erscheint in keinem Verlauf.
+      <RouterLink to="/anmelden?weiter=/belege/neu">Melde dich an</RouterLink> oder
+      <RouterLink to="/registrieren">registriere dich</RouterLink>, um Belege zu speichern.
+    </p>
+    <p v-if="profileMissing" class="status error" role="alert" data-test="profile-missing">
+      Bevor du Belege speichern kannst, hinterlege bitte deine
+      <RouterLink
+        :to="`/einstellungen/firma?weiter=/belege/neu?typ=${isPurchase ? 'ankauf' : 'allgemein'}`"
+      >
+        Firmendaten</RouterLink
+      >.
+    </p>
+    <p v-if="loading" class="status" data-test="loading">Wird geladen …</p>
+
+    <form v-else class="form" @submit.prevent="save">
+      <template v-if="isGuest">
+        <label>
+          Name des Ausstellers
+          <input
+            v-model="form.issuerName"
+            name="issuerName"
+            required
+            maxlength="200"
+            :aria-invalid="!!errors.issuerName"
+          />
+          <small>Du oder deine Firma, erscheint oben auf dem PDF</small>
+          <span v-if="errors.issuerName" class="field-error" data-test="error-issuerName">
+            {{ errors.issuerName }}
+          </span>
+        </label>
+        <label>
+          Anschrift des Ausstellers
+          <textarea
+            v-model="form.issuerAddress"
+            name="issuerAddress"
+            rows="2"
+            required
+            maxlength="500"
+            :aria-invalid="!!errors.issuerAddress"
+          ></textarea>
+          <span v-if="errors.issuerAddress" class="field-error" data-test="error-issuerAddress">
+            {{ errors.issuerAddress }}
+          </span>
+        </label>
+        <label>
+          Belegnummer (optional)
+          <input v-model="form.number" name="number" maxlength="30" placeholder="EB-2026-0001" />
+          <small>Leer lassen, wenn das PDF keine Nummer tragen soll</small>
+          <span v-if="errors.number" class="field-error">{{ errors.number }}</span>
+        </label>
+      </template>
+
       <label>
         {{ labels.paymentDate }}
         <input
@@ -104,6 +269,7 @@ async function save() {
           :max="today"
           :aria-invalid="!!errors.paymentDate"
         />
+        <small>Wann wurde bezahlt? Darf nicht in der Zukunft liegen.</small>
         <span v-if="errors.paymentDate" class="field-error" data-test="error-paymentDate">
           {{ errors.paymentDate }}
         </span>
@@ -118,6 +284,7 @@ async function save() {
           required
           :aria-invalid="!!errors.issueDate"
         />
+        <small>Wann stellst du den Eigenbeleg aus? Meist heute.</small>
         <span v-if="errors.issueDate" class="field-error" data-test="error-issueDate">
           {{ errors.issueDate }}
         </span>
@@ -132,6 +299,7 @@ async function save() {
           maxlength="200"
           :aria-invalid="!!errors.payeeName"
         />
+        <small>{{ labels.payeeNameHelp }}</small>
         <span v-if="errors.payeeName" class="field-error" data-test="error-payeeName">
           {{ errors.payeeName }}
         </span>
@@ -147,6 +315,7 @@ async function save() {
           :required="isPurchase"
           :aria-invalid="!!errors.payeeAddress"
         ></textarea>
+        <small>Straße, PLZ und Ort</small>
         <span v-if="errors.payeeAddress" class="field-error" data-test="error-payeeAddress">
           {{ errors.payeeAddress }}
         </span>
@@ -161,7 +330,7 @@ async function save() {
           maxlength="500"
           :aria-invalid="!!errors.description"
         />
-        <small v-if="isPurchase">Möglichst mit Modell oder Seriennummer</small>
+        <small>{{ labels.descriptionHelp }}</small>
         <span v-if="errors.description" class="field-error" data-test="error-description">
           {{ errors.description }}
         </span>
@@ -177,6 +346,7 @@ async function save() {
           required
           :aria-invalid="!!errors.amountCents"
         />
+        <small>Der Betrag, der tatsächlich bezahlt wurde</small>
         <span v-if="errors.amountCents" class="field-error" data-test="error-amountCents">
           {{ errors.amountCents }}
         </span>
@@ -192,6 +362,7 @@ async function save() {
         <small v-if="isPurchase && form.vatRate !== 'OHNE_UST'" data-test="vat-hint">
           Bei Privatpersonen fällt in der Regel keine Umsatzsteuer an.
         </small>
+        <small v-else>Im Betrag enthaltene Umsatzsteuer</small>
         <span v-if="errors.vatRate" class="field-error">{{ errors.vatRate }}</span>
       </label>
 
@@ -206,6 +377,7 @@ async function save() {
           placeholder="Warum gibt es keine Quittung?"
           :aria-invalid="!!errors.reason"
         ></textarea>
+        <small>Z. B. „Parkautomat gab keine Quittung aus“</small>
         <span v-if="errors.reason" class="field-error" data-test="error-reason">
           {{ errors.reason }}
         </span>
@@ -225,12 +397,29 @@ async function save() {
         <span v-if="errors.paymentMethod" class="field-error">{{ errors.paymentMethod }}</span>
       </label>
 
+      <label v-if="isGuest">
+        Logo (optional)
+        <input type="file" name="logo" accept="image/png,image/jpeg" @change="chooseLogo" />
+        <small>PNG oder JPG, höchstens 1 MB. Wird nicht gespeichert.</small>
+        <span v-if="errors.logo" class="field-error" data-test="error-logo">{{ errors.logo }}</span>
+      </label>
+
       <p v-if="saveError" class="status error" role="alert" data-test="save-error">
         {{ saveError }}
       </p>
+      <p v-if="guestDone" class="status success" role="status" data-test="guest-done">
+        PDF erstellt, nicht gespeichert.
+        <template v-if="isPurchase"
+          >Drucke es aus und lass es vom Verkäufer unterschreiben.</template
+        >
+        <RouterLink to="/registrieren">Konto anlegen</RouterLink>, um Belege künftig zu speichern.
+      </p>
 
-      <button type="submit" :disabled="saving">
-        {{ saving ? 'Wird gespeichert …' : 'Beleg speichern' }}
+      <button type="submit" :disabled="saving || profileMissing">
+        <template v-if="saving">{{
+          isGuest ? 'PDF wird erstellt …' : 'Wird gespeichert …'
+        }}</template>
+        <template v-else>{{ isGuest ? 'PDF erstellen' : 'Beleg speichern' }}</template>
       </button>
       <p v-if="saving" class="hint" data-test="saving">
         Beim ersten Aufruf kann das bis zu einer Minute dauern.
@@ -247,63 +436,24 @@ async function save() {
   text-decoration: none;
 }
 
-.receipt-form {
-  display: grid;
-  gap: 1rem;
-  max-width: 640px;
-  margin-top: 1rem;
+.type-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
 }
 
-label {
-  display: grid;
-  gap: 0.3rem;
-  font-weight: 600;
-}
-
-input,
-textarea,
-select {
-  font: inherit;
-  font-weight: 400;
-  padding: 0.5rem 0.6rem;
+.type-switch a {
+  padding: 0.35rem 0.8rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
+  border-radius: 999px;
   color: var(--text);
+  text-decoration: none;
 }
 
-[aria-invalid='true'] {
-  border-color: var(--error);
-}
-
-small,
-.hint {
-  font-weight: 400;
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: 0;
-}
-
-.field-error {
-  font-weight: 400;
-  color: var(--error);
-  font-size: 0.9rem;
-}
-
-button {
-  justify-self: start;
-  font: inherit;
+.type-switch a.active {
+  border-color: var(--accent);
+  color: var(--accent);
   font-weight: 600;
-  padding: 0.6rem 1.2rem;
-  border: none;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--surface);
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
 }
 </style>

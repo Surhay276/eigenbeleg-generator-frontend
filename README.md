@@ -37,20 +37,37 @@ Die Beispielbelege in `src/data/sampleReceipts.ts` werden jetzt nur noch in den 
 | Fehler | Meldungen des Backends (HTTP 400) erscheinen am jeweiligen Feld; bei Verbindungsfehlern bleiben die Eingaben erhalten |
 | Nach dem Speichern | Zurück zu „Meine Belege“ mit „Beleg EB-JJJJ-NNNN gespeichert.“; die Liste lädt neu und zeigt den Beleg |
 
+## Finale Abgabe: alle Use Cases
+
+| Use Case | Umsetzung |
+| --- | --- |
+| UC-01 Registrieren, Anmelden, Abmelden | `views/AuthView.vue` (`/anmelden`, `/registrieren`), `auth.ts` merkt sich den Token im `localStorage`, Router-Guard leitet geschützte Seiten zur Anmeldung um, „Abmelden“ in der Navigationsleiste |
+| UC-02 Firmendaten | `views/CompanyProfileView.vue` (`/einstellungen/firma`) mit Nummernkreis und optionalem Logo samt Vorschau |
+| UC-03, UC-04 Belege erstellen | `components/ReceiptForm.vue`: angemeldet „Beleg speichern“, als Gast „PDF erstellen“ mit Ausstellerfeldern, eigener Nummer und Logo; Eingaben bleiben beim Anmelden zwischendurch erhalten |
+| UC-05, UC-10 Verlauf | `views/ReceiptsView.vue` mit Leerzustand, Suche, Belegart und Zeitraum |
+| UC-06 bis UC-09 | `views/ReceiptDetailView.vue` (`/belege/:id`): alle Angaben, „PDF herunterladen“, „Bearbeiten“ (`/belege/:id/bearbeiten`), „Löschen“ mit Rückfrage |
+
+Alle Aufrufe laufen über `api/http.ts`, das den Token mitschickt, 400/409 als Feldmeldungen liefert und bei 401 abmeldet.
+
 ## Projektstruktur
 
 ```text
 src/
-├── App.vue                     Seite „Meine Belege“: lädt die Belege und zeigt Lade-/Fehlerzustand
-├── api/receipts.ts             Aufrufe von GET und POST /api/receipts im Backend
+├── App.vue                     Rahmen mit Navigationsleiste und gemeinsamen Stilen
+├── auth.ts                     Anmeldezustand (Token und E-Mail)
+├── api/
+│   ├── http.ts                 fetch mit Token, Fehler als ValidationError/ApiError
+│   ├── auth.ts                 Registrieren, Anmelden, Abmelden
+│   ├── company.ts              Firmendaten und Logo
+│   └── receipts.ts             Belege, PDF, Gast-PDF
 ├── components/
-│   ├── ReceiptForm.vue         Formular für allgemeinen und Ankaufbeleg
-│   ├── ReceiptList.vue         Belegliste (v-for), sortiert, mit Summe und Leerzustand
-│   └── __tests__/              Komponententests (Vitest)
+│   ├── ReceiptForm.vue         Formular: neu, bearbeiten, Gast-PDF
+│   └── ReceiptList.vue         Belegliste (v-for), sortiert, mit Summe
+├── views/                      Startseite, Anmeldung, Firmendaten, Verlauf, Detailansicht
 ├── data/sampleReceipts.ts      Beispielbelege für die Tests
-├── router/index.ts             Vue Router
-├── types/receipt.ts            TypeScript-Typ der Entity Receipt
-└── utils/format.ts             Euro-, Datums- und Bezeichnungsformatierung, Euro-Eingabe in Cent
+├── router/index.ts             Routen und Router-Guard
+├── types/receipt.ts            TypeScript-Typen von Receipt und CompanyProfile
+└── utils/                      Formatierung (Euro, Datum) und Datei-Download
 ```
 
 ## Lokal starten
@@ -62,7 +79,7 @@ npm ci
 npm run dev
 ```
 
-Die App läuft danach unter <http://localhost:5173> und lädt die Belege von <http://localhost:8080>.
+Die App läuft danach unter <http://localhost:5173> und spricht mit dem Backend unter <http://localhost:8080>.
 
 | Befehl | Zweck |
 | --- | --- |

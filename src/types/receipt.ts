@@ -28,12 +28,33 @@ export interface Receipt {
   issuerAddress: string | null
   /** ISO-Zeitstempel (Java Instant) */
   createdAt: string
-  /** Bleibt bis zum Login null */
+  /** Letzte Bearbeitung (UC-08); fehlt oder null, wenn nie bearbeitet */
+  updatedAt?: string | null
+  /** Angemeldeter Nutzer; Belege aus M4 ohne Login haben null */
   ownerId: string | null
 }
 
 /** Was das Formular an POST /api/receipts schickt; id, number, createdAt usw. setzt das Backend. */
 export type ReceiptInput = Omit<
   Receipt,
-  'id' | 'number' | 'createdAt' | 'ownerId' | 'issuerName' | 'issuerAddress'
+  'id' | 'number' | 'createdAt' | 'updatedAt' | 'ownerId' | 'issuerName' | 'issuerAddress'
 >
+
+/** Gast-PDF (POST /api/receipts/pdf): Aussteller und optionale Nummer kommen aus dem Formular. */
+export type GuestReceiptInput = ReceiptInput & {
+  issuerName: string
+  issuerAddress: string
+  number: string | null
+}
+
+/** Firmendaten (UC-02), Spiegel der Entity CompanyProfile */
+export interface CompanyProfile {
+  companyName: string
+  ownerName: string | null
+  address: string
+  taxNumber: string | null
+  numberPrefix: string
+  nextNumber: number
+  /** nur lesend: ob ein Logo hinterlegt ist */
+  hasLogo?: boolean
+}

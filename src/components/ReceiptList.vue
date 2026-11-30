@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { Receipt } from '@/types/receipt'
 import {
   formatCents,
@@ -12,6 +13,9 @@ import {
 const props = defineProps<{
   receipts: Receipt[]
 }>()
+
+// Die Seite lädt das PDF, damit die Liste ohne Backend testbar bleibt
+const emit = defineEmits<{ pdf: [receipt: Receipt] }>()
 
 // Neueste Zahlung zuerst; bei gleichem Datum entscheidet die Belegnummer.
 const sortedReceipts = computed(() =>
@@ -31,7 +35,7 @@ const summary = computed(() => {
 <template>
   <section class="receipt-list">
     <p v-if="sortedReceipts.length === 0" class="empty" data-test="empty">
-      Noch keine Belege vorhanden.
+      Keine passenden Belege gefunden.
     </p>
 
     <div v-else class="table-wrapper">
@@ -50,11 +54,14 @@ const summary = computed(() => {
             <th scope="col">Beschreibung</th>
             <th scope="col">Zahlart</th>
             <th scope="col" class="amount">Betrag</th>
+            <th scope="col"><span class="visually-hidden">PDF</span></th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="receipt in sortedReceipts" :key="receipt.id" data-test="receipt-row">
-            <td class="number" data-label="Nummer">{{ receipt.number }}</td>
+            <td class="number" data-label="Nummer">
+              <RouterLink :to="`/belege/${receipt.id}`">{{ receipt.number }}</RouterLink>
+            </td>
             <td data-label="Zahlung">{{ formatDate(receipt.paymentDate) }}</td>
             <td data-label="Art">
               <span :class="['badge', receipt.type.toLowerCase()]">
@@ -73,6 +80,16 @@ const summary = computed(() => {
             <td class="amount" data-label="Betrag">
               {{ formatCents(receipt.amountCents) }}
               <small>{{ vatRateLabel[receipt.vatRate] }}</small>
+            </td>
+            <td>
+              <button
+                type="button"
+                class="pdf"
+                :aria-label="`PDF von ${receipt.number} herunterladen`"
+                @click="emit('pdf', receipt)"
+              >
+                PDF
+              </button>
             </td>
           </tr>
         </tbody>
@@ -121,6 +138,29 @@ small {
   display: block;
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+.number a {
+  color: var(--accent);
+}
+
+.pdf {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .number {

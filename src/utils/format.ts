@@ -36,3 +36,17 @@ export function parseEuroToCents(input: string): number | null {
   if (!match) return null
   return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
 }
+
+/** Steuerhinweis für Detailansicht und PDF, z. B. "19 % USt enthalten" */
+export function vatRateText(vatRate: VatRate): string {
+  return {
+    REGELSATZ_19: '19 % USt enthalten',
+    ERMAESSIGT_7: '7 % USt enthalten',
+    OHNE_UST: 'ohne Umsatzsteuer',
+  }[vatRate]
+}
+
+/** 450 -> "4,50" für das Betragsfeld beim Bearbeiten */
+export function centsToEuroInput(cents: number): string {
+  return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`
+}

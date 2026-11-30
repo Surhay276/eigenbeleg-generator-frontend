@@ -1,42 +1,42 @@
-import type { Receipt, ReceiptInput } from '@/types/receipt'
+import type { GuestReceiptInput, Receipt, ReceiptInput } from '@/types/receipt'
+import { json, request } from './http'
 
-/** Das Backend hat die Eingaben abgelehnt (HTTP 400); fieldErrors enthält je Feld die Meldung. */
-export class ValidationError extends Error {
-  constructor(public readonly fieldErrors: Record<string, string>) {
-    super('Das Backend hat die Eingaben abgelehnt')
-  }
-}
+export { ValidationError } from './http'
 
-// Adresse des Backends: lokal aus .env.development, auf Render aus der Umgebungsvariable
-function receiptsUrl(): string {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL
-  if (!baseUrl) {
-    throw new Error('VITE_API_BASE_URL ist nicht gesetzt')
-  }
-  return `${baseUrl.replace(/\/+$/, '')}/api/receipts`
-}
-
-/** Lädt alle Belege vom Backend (GET /api/receipts). Wirft einen Fehler, wenn das nicht klappt. */
+/** Belege des angemeldeten Nutzers, neueste zuerst (UC-05). */
 export async function fetchReceipts(): Promise<Receipt[]> {
-  const response = await fetch(receiptsUrl())
-  if (!response.ok) {
-    throw new Error(`Belege konnten nicht geladen werden (HTTP ${response.status})`)
-  }
-  return (await response.json()) as Receipt[]
+  return (await (await request('/api/receipts')).json()) as Receipt[]
 }
 
-/** Speichert einen neuen Beleg (POST /api/receipts) und gibt ihn mit Nummer zurück. */
+/** Ein Beleg (UC-06); ApiError mit Status 404, wenn es ihn nicht gibt oder er fremd ist. */
+export async function fetchReceipt(id: string): Promise<Receipt> {
+  return (await (await request(`/api/receipts/${id}`)).json()) as Receipt
+}
+
+/** Speichert einen neuen Beleg (UC-03, UC-04) und gibt ihn mit Nummer zurück. */
 export async function createReceipt(input: ReceiptInput): Promise<Receipt> {
-  const response = await fetch(receiptsUrl(), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
-  if (response.status === 400) {
-    throw new ValidationError((await response.json()) as Record<string, string>)
-  }
-  if (!response.ok) {
-    throw new Error(`Beleg konnte nicht gespeichert werden (HTTP ${response.status})`)
-  }
-  return (await response.json()) as Receipt
+  return (await (await request('/api/receipts', json('POST', input))).json()) as Receipt
+}
+
+/** Ändert einen gespeicherten Beleg (UC-08). */
+export async function updateReceipt(id: string, input: ReceiptInput): Promise<Receipt> {
+  return (await (await request(`/api/receipts/${id}`, json('PUT', input))).json()) as Receipt
+}
+
+/** Löscht einen Beleg (UC-09). */
+export async function deleteReceipt(id: string): Promise<void> {
+  await request(`/api/receipts/${id}`, { method: 'DELETE' })
+}
+
+/** PDF eines gespeicherten Belegs (UC-07). */
+export async function fetchReceiptPdf(id: string): Promise<Blob> {
+  return (await request(`/api/receipts/${id}/pdf`)).blob()
+}
+
+/** Gast-PDF (UC-03, UC-04, UC-07): das Backend erzeugt nur das PDF und speichert nichts. */
+export async function createGuestPdf(input: GuestReceiptInput, logo: File | null): Promise<Blob> {
+  const form = new FormData()
+  form.append('receipt', new Blob([JSON.stringify(input)], { type: 'application/json' }))
+  if (logo) form.append('logo', logo)
+  return (await request('/api/receipts/pdf', { method: 'POST', body: form })).blob()
 }

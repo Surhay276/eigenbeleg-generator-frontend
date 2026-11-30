@@ -1,7 +1,5 @@
-import { createApp, h } from 'vue'
-import { RouterView } from 'vue-router'
+import { createApp } from 'vue'
+import App from './App.vue'
 import router from './router'
 
-createApp({ render: () => h(RouterView) })
-  .use(router)
-  .mount('#app')
+createApp(App).use(router).mount('#app')

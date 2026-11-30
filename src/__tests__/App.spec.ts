@@ -1,24 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
 
 import App from '../App.vue'
-import { sampleReceipts } from '../data/sampleReceipts'
+import { auth, setSession } from '@/auth'
+import { testRouter } from './helpers'
 
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
-
-// App enthält RouterLinks zum Formular und braucht deshalb einen Router
-function mountApp() {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: '/:pathMatch(.*)*', component: { template: '<p />' } }],
-  })
-  return mount(App, { global: { plugins: [router] } })
+async function mountApp(path = '/') {
+  const router = testRouter()
+  await router.push(path)
+  const wrapper = mount(App, { global: { plugins: [router] } })
+  return { wrapper, router }
 }
 
 beforeEach(() => {
@@ -26,76 +17,50 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setSession(null)
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
-  window.history.replaceState(null, '')
 })
 
-describe('App', () => {
-  it('zeigt einen Ladehinweis, solange das Backend nicht geantwortet hat', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>(() => new Promise(() => {})),
-    )
+describe('App (Navigationsleiste)', () => {
+  it('zeigt Gästen „Neuer Beleg“, Anmelden und Registrieren, aber keinen Verlauf', async () => {
+    const { wrapper } = await mountApp()
 
-    const wrapper = mountApp()
-
-    expect(wrapper.find('[data-test="loading"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-test="receipt-row"]')).toHaveLength(0)
+    const links = wrapper.findAll('nav a').map((a) => a.text())
+    expect(links).toEqual(['Neuer Beleg', 'Anmelden', 'Registrieren'])
   })
 
-  it('lädt die Belege per GET /api/receipts und zeigt sie an', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(sampleReceipts))
+  it('zeigt Angemeldeten Verlauf, Firmendaten, E-Mail und Abmelden', async () => {
+    setSession({ token: 't', email: 'erika@example.de' })
+    const { wrapper } = await mountApp()
+
+    const links = wrapper.findAll('nav a').map((a) => a.text())
+    expect(links).toEqual(['Neuer Beleg', 'Meine Belege', 'Firmendaten'])
+    expect(wrapper.get('[data-test="user-email"]').text()).toBe('erika@example.de')
+  })
+
+  it('meldet über das Backend ab und zeigt die Startseite (UC-01)', async () => {
+    setSession({ token: 't', email: 'erika@example.de' })
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
+    const { wrapper, router } = await mountApp('/belege')
 
-    const wrapper = mountApp()
+    await wrapper.get('[data-test="logout"]').trigger('click')
     await flushPromises()
 
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:8080/api/receipts')
-    expect(wrapper.find('h1').text()).toBe('Meine Belege')
-    expect(wrapper.find('[data-test="loading"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-test="receipt-row"]')).toHaveLength(sampleReceipts.length)
+    expect(fetchMock.mock.calls[0]![0]).toBe('http://localhost:8080/api/auth/logout')
+    expect(auth.session).toBeNull()
+    expect(router.currentRoute.value.name).toBe('home')
   })
 
-  it('zeigt eine Fehlermeldung und lädt mit „Erneut laden“ neu', async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(jsonResponse(sampleReceipts))
-    vi.stubGlobal('fetch', fetchMock)
+  it('leitet bei abgelaufener Anmeldung von geschützten Seiten zur Anmeldung um', async () => {
+    setSession({ token: 't', email: 'erika@example.de' })
+    const { router } = await mountApp('/belege')
 
-    const wrapper = mountApp()
+    setSession(null) // so reagiert request() auf HTTP 401
     await flushPromises()
 
-    expect(wrapper.find('[data-test="error"]').text()).toContain('nicht geladen werden')
-    expect(wrapper.findAll('[data-test="receipt-row"]')).toHaveLength(0)
-
-    await wrapper.get('[data-test="error"] button').trigger('click')
-    await flushPromises()
-
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(wrapper.find('[data-test="error"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-test="receipt-row"]')).toHaveLength(sampleReceipts.length)
-  })
-
-  it('behandelt eine Fehlerantwort des Backends wie einen Ladefehler', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({}, 500)))
-
-    const wrapper = mountApp()
-    await flushPromises()
-
-    expect(wrapper.find('[data-test="error"]').exists()).toBe(true)
-  })
-
-  it('verlinkt beide Formulare und meldet einen gerade gespeicherten Beleg', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(jsonResponse([])))
-    window.history.replaceState({ saved: 'EB-2026-0004' }, '')
-
-    const wrapper = mountApp()
-    await flushPromises()
-
-    const links = wrapper.findAll('nav a').map((a) => a.attributes('href'))
-    expect(links).toEqual(['/belege/neu?typ=allgemein', '/belege/neu?typ=ankauf'])
-    expect(wrapper.get('[data-test="saved"]').text()).toBe('Beleg EB-2026-0004 gespeichert.')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.weiter).toBe('/belege')
   })
 })
