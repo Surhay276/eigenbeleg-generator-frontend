@@ -88,6 +88,10 @@ Die App läuft danach unter <http://localhost:5173> und spricht mit dem Backend 
 | `npm run test:unit -- --run` | Unit-Tests einmalig ausführen |
 | `npm run lint` | Oxlint und ESLint |
 
+## Automatische Tests (GitHub Actions)
+
+`.github/workflows/tests.yml` läuft bei jedem Push und Pull Request: `npm ci`, Unit-Tests mit Vitest, Typprüfung und Build, Oxlint, ESLint und Prettier. Das Ergebnis steht im Repository unter „Actions“.
+
 ## Kursvorlage und M2-Abgabe
 
 Das Grundgerüst stammt aus der [Vorlage von Prof. Wider](https://github.com/ProfWider/meinetodoliste-frontend) und enthält TypeScript, Vue Router, Vitest, ESLint/Oxlint und Prettier. Die eigene Belegliste ist unter `/` erreichbar.

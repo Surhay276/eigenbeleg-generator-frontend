@@ -1,0 +1,40 @@
+# Führt bei jedem Push und Pull Request die Frontend-Tests, die Typprüfung mit Build und die Linter aus.
+name: Frontend-Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      - name: Node.js 24 einrichten (mit npm-Cache)
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Unit-Tests (Vitest)
+        run: npx vitest run
+
+      - name: Typprüfung und Build
+        run: npm run build
+
+      - name: Oxlint
+        run: npx oxlint .
+
+      - name: ESLint
+        run: npx eslint .
+
+      - name: Formatierung prüfen (Prettier)
+        run: npx prettier --check src/
