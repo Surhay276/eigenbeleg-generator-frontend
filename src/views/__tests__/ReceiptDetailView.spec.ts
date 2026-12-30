@@ -17,6 +17,9 @@ beforeEach(() => {
   setSession({ token: 'abc', email: 'erika@example.de' })
   URL.createObjectURL = vi.fn<typeof URL.createObjectURL>(() => 'blob:pdf')
   URL.revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>()
+  // jsdom kennt <dialog>, aber nicht dessen Methoden
+  HTMLDialogElement.prototype.showModal = vi.fn<() => void>()
+  HTMLDialogElement.prototype.close = vi.fn<() => void>()
 })
 
 afterEach(() => {
@@ -96,6 +99,7 @@ describe('ReceiptDetailView (UC-06, UC-07, UC-09)', () => {
 
     await wrapper.get('[data-test="delete"]').trigger('click')
     expect(wrapper.get('[data-test="confirm"]').text()).toContain('Beleg wirklich löschen?')
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce()
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     await wrapper.get('[data-test="confirm-delete"]').trigger('click')

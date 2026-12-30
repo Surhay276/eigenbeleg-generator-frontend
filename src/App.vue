@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { auth, setSession } from './auth'
 import { logout } from './api/auth'
+import AppIcon from './components/AppIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,265 +31,292 @@ watch(
 </script>
 
 <template>
-  <header class="app-header">
-    <div class="container">
-      <RouterLink to="/" class="logo">Eigenbeleg Generator</RouterLink>
+  <div :class="['app', auth.session ? 'is-user' : 'is-guest']">
+    <header class="app-header">
+      <RouterLink to="/" class="logo">
+        <img src="/favicon.svg" alt="" width="32" height="32" />
+        <span>Eigenbeleg Generator</span>
+      </RouterLink>
       <nav aria-label="Hauptnavigation">
-        <RouterLink to="/belege/neu?typ=allgemein">Neuer Beleg</RouterLink>
+        <RouterLink to="/belege/neu?typ=allgemein" class="new">
+          <AppIcon name="plus" /><span>Neuer Beleg</span>
+        </RouterLink>
         <template v-if="auth.session">
-          <RouterLink to="/belege">Meine Belege</RouterLink>
-          <RouterLink to="/einstellungen/firma">Firmendaten</RouterLink>
+          <RouterLink
+            to="/belege"
+            :class="{ current: route.name === 'receipt' || route.name === 'edit-receipt' }"
+          >
+            <AppIcon name="receipt" /><span>Meine Belege</span>
+          </RouterLink>
+          <RouterLink to="/einstellungen/firma">
+            <AppIcon name="building" /><span>Firmendaten</span>
+          </RouterLink>
         </template>
-        <div class="account">
-          <template v-if="auth.session">
-            <span data-test="user-email">{{ auth.session.email }}</span>
-            <button type="button" data-test="logout" @click="signOut">Abmelden</button>
-          </template>
-          <template v-else>
-            <RouterLink to="/anmelden">Anmelden</RouterLink>
-            <RouterLink to="/registrieren">Registrieren</RouterLink>
-          </template>
-        </div>
+        <template v-else>
+          <RouterLink to="/anmelden"><AppIcon name="login" /><span>Anmelden</span></RouterLink>
+          <RouterLink to="/registrieren">
+            <AppIcon name="user" /><span>Registrieren</span>
+          </RouterLink>
+        </template>
       </nav>
-    </div>
-  </header>
+      <div v-if="auth.session" class="account">
+        <span class="email" data-test="user-email">{{ auth.session.email }}</span>
+        <button type="button" data-test="logout" @click="signOut">
+          <AppIcon name="logout" />Abmelden
+        </button>
+      </div>
+    </header>
 
-  <RouterView :key="route.fullPath" />
+    <RouterView :key="route.fullPath" />
+  </div>
 </template>
 
-<style>
-:root {
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --text: #1f2328;
-  --muted: #5f6670;
-  --border: #e3e3df;
-  --row-hover: #f2f4f7;
-  --accent: #1d4ed8;
-  --badge-general-bg: #e0ecff;
-  --badge-general-fg: #1d4ed8;
-  --badge-purchase-bg: #fdecc8;
-  --badge-purchase-fg: #8a4b00;
-  --error: #b42318;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171a;
-    --surface: #1d2024;
-    --text: #e8e9eb;
-    --muted: #a0a6ad;
-    --border: #33373d;
-    --row-hover: #24282d;
-    --accent: #7aa2ff;
-    --badge-general-bg: #1e2f52;
-    --badge-general-fg: #a9c3ff;
-    --badge-purchase-bg: #4a3512;
-    --badge-purchase-fg: #f5c97a;
-    --error: #ff8a80;
-  }
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  line-height: 1.45;
-}
-
-.container {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 16px;
-}
-
+<style scoped>
 .app-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 0.9rem 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px var(--gutter);
 }
 
 .logo {
-  text-decoration: none;
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--accent);
-}
-
-main {
-  padding-top: 1.5rem;
-  padding-bottom: 3rem;
-}
-
-h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.6rem;
-}
-
-.status {
-  margin: 1rem 0;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-}
-
-.status.error {
-  color: var(--text);
-  border-color: var(--badge-purchase-fg);
-}
-
-.status p {
-  margin: 0 0 0.75rem;
-}
-
-.status.success {
-  color: var(--text);
-  border-color: var(--accent);
-}
-
-/* Formulare (Belegformular, Anmeldung, Firmendaten) */
-.form {
-  display: grid;
-  gap: 1rem;
-  max-width: 640px;
-  margin-top: 1rem;
-}
-
-.form label {
-  display: grid;
-  gap: 0.3rem;
-  font-weight: 600;
-}
-
-.form input,
-.form textarea,
-.form select {
-  font: inherit;
-  font-weight: 400;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-}
-
-.form [aria-invalid='true'] {
-  border-color: var(--error);
-}
-
-.form small,
-.hint {
-  font-weight: 400;
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: 0;
-}
-
-.field-error {
-  font-weight: 400;
-  color: var(--error);
-  font-size: 0.9rem;
-}
-
-/* Hauptschaltfläche und gleich aussehende Links */
-.button,
-.form button[type='submit'] {
-  display: inline-block;
-  justify-self: start;
-  font: inherit;
-  font-weight: 600;
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--surface);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-/* Zweitrangige Schaltfläche */
-.button.secondary,
-.status button {
-  font: inherit;
-  padding: 0.45rem 0.9rem;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--accent);
-  cursor: pointer;
-}
-
-.button.danger {
-  background: var(--error);
-  color: var(--surface);
-  border: none;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0.75rem 0 0.5rem;
-}
-
-.app-header .container {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.25rem;
-}
-
-.app-header nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  flex: 1;
-}
-
-.app-header nav a {
+  gap: 12px;
+  min-height: 44px;
   color: var(--text);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-decoration: none;
 }
 
-.app-header nav a.router-link-active {
-  color: var(--accent);
-  font-weight: 600;
+.logo img {
+  flex: none;
 }
 
-.app-header .account {
+nav a {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 
-.app-header .account button {
-  font: inherit;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.25rem 0.7rem;
-  color: var(--text);
+.email {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--error);
+  font-size: 0.875rem;
+  font-weight: 600;
   cursor: pointer;
+}
+
+/* Handy und Tablet hoch: Navigation als schwebende Leiste unten, „Neuer Beleg“ in der Mitte */
+@media (max-width: 899.98px) {
+  .app {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .app :deep(main) {
+    padding-top: 8px;
+    padding-bottom: 24px;
+  }
+
+  .is-user .logo span {
+    display: none;
+  }
+
+  nav {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 6px;
+    border-radius: 34px;
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+  }
+
+  nav a {
+    flex-direction: column;
+    justify-content: center;
+    grid-row: 1;
+    gap: 2px;
+    min-height: 56px;
+    border-radius: 28px;
+    color: var(--text-2);
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  nav a:is(.router-link-active, .current):not(.new) {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  nav a:focus-visible {
+    border-radius: 28px;
+  }
+
+  nav .new {
+    grid-column: 2;
+    margin: 0 4px;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+  }
+}
+
+@media (min-width: 900px) {
+  nav a {
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    font-weight: 500;
+  }
+
+  /* Gäste: schlichte Kopfzeile */
+  .is-guest .app-header {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .is-guest nav {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .is-guest nav a {
+    color: var(--text-2);
+  }
+
+  .is-guest nav a svg {
+    display: none;
+  }
+
+  .is-guest nav a.router-link-active {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+
+  /* Angemeldet: dunkle Seitenleiste */
+  .is-user {
+    padding-left: var(--sidebar);
+  }
+
+  .is-user .app-header {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 10;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    width: var(--sidebar);
+    padding: 16px 12px;
+    overflow-y: auto;
+    background: var(--frame);
+    --ring: 0 0 0 2px var(--frame), 0 0 0 4px var(--frame-accent);
+  }
+
+  .is-user .logo {
+    padding: 0 10px;
+    color: var(--frame-strong);
+  }
+
+  .is-user nav {
+    display: grid;
+    gap: 4px;
+  }
+
+  .is-user nav a {
+    color: var(--frame-text);
+  }
+
+  .is-user nav a:is(.router-link-active, .current):not(.new) {
+    background: var(--frame-active);
+    color: var(--frame-strong);
+  }
+
+  .is-user nav a:is(.router-link-active, .current):not(.new) svg {
+    color: var(--frame-accent);
+  }
+
+  .is-user nav .new {
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    background: #fcfcfa;
+    color: #191d1b;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .is-user .account {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: auto 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--frame-active);
+  }
+
+  .is-user .email {
+    flex: none;
+    padding: 4px 14px;
+    color: var(--frame-text);
+  }
+
+  .is-user .account button {
+    gap: 12px;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--frame-danger);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+}
+
+@media (min-width: 900px) and (hover: hover) {
+  .is-guest nav a:hover {
+    background: var(--surface-3);
+  }
+
+  .is-user nav a:not(.new):hover,
+  .is-user .account button:hover {
+    background: var(--frame-hover);
+  }
+
+  .is-user nav .new:hover {
+    background: #e8e9e4;
+  }
 }
 </style>

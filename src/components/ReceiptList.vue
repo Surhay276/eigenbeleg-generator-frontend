@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
 import type { Receipt } from '@/types/receipt'
 import {
   formatCents,
@@ -12,6 +13,8 @@ import {
 
 const props = defineProps<{
   receipts: Receipt[]
+  /** Beleg, dessen PDF gerade erstellt wird */
+  pdfBusyId?: string | null
 }>()
 
 // Die Seite lädt das PDF, damit die Liste ohne Backend testbar bleibt
@@ -38,206 +41,377 @@ const summary = computed(() => {
       Keine passenden Belege gefunden.
     </p>
 
-    <div v-else class="table-wrapper">
-      <table>
-        <caption>
-          {{
-            summary
-          }}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Nummer</th>
-            <th scope="col">Zahlung</th>
-            <th scope="col">Art</th>
-            <th scope="col">Empfänger / Verkäufer</th>
-            <th scope="col">Beschreibung</th>
-            <th scope="col">Zahlart</th>
-            <th scope="col" class="amount">Betrag</th>
-            <th scope="col"><span class="visually-hidden">PDF</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="receipt in sortedReceipts" :key="receipt.id" data-test="receipt-row">
-            <td class="number" data-label="Nummer">
-              <RouterLink :to="`/belege/${receipt.id}`">{{ receipt.number }}</RouterLink>
-            </td>
-            <td data-label="Zahlung">{{ formatDate(receipt.paymentDate) }}</td>
-            <td data-label="Art">
-              <span :class="['badge', receipt.type.toLowerCase()]">
-                {{ receiptTypeLabel[receipt.type] }}
-              </span>
-            </td>
-            <td data-label="Empfänger">
-              {{ receipt.payeeName }}
-              <small v-if="receipt.payeeAddress">{{ receipt.payeeAddress }}</small>
-            </td>
-            <td data-label="Beschreibung">
-              {{ receipt.description }}
-              <small>Grund: {{ receipt.reason }}</small>
-            </td>
-            <td data-label="Zahlart">{{ paymentMethodLabel[receipt.paymentMethod] }}</td>
-            <td class="amount" data-label="Betrag">
-              {{ formatCents(receipt.amountCents) }}
-              <small>{{ vatRateLabel[receipt.vatRate] }}</small>
-            </td>
-            <td>
-              <button
-                type="button"
-                class="pdf"
-                :aria-label="`PDF von ${receipt.number} herunterladen`"
-                @click="emit('pdf', receipt)"
-              >
-                PDF
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <table v-else>
+      <caption>
+        {{
+          summary
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Nummer</th>
+          <th scope="col">Zahlung</th>
+          <th scope="col">Art</th>
+          <th scope="col">Empfänger / Verkäufer</th>
+          <th scope="col">Beschreibung</th>
+          <th scope="col">Zahlart</th>
+          <th scope="col" class="amount">Betrag</th>
+          <th scope="col"><span class="visually-hidden">PDF</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="receipt in sortedReceipts" :key="receipt.id" data-test="receipt-row">
+          <td class="number">
+            <RouterLink :to="`/belege/${receipt.id}`">{{ receipt.number }}</RouterLink>
+          </td>
+          <td class="date">{{ formatDate(receipt.paymentDate) }}</td>
+          <td class="type">
+            <span :class="['badge', receipt.type.toLowerCase()]">
+              {{ receiptTypeLabel[receipt.type] }}
+            </span>
+          </td>
+          <td class="payee">
+            <span class="clip">{{ receipt.payeeName }}</span>
+            <small v-if="receipt.payeeAddress" class="clip">{{ receipt.payeeAddress }}</small>
+          </td>
+          <td class="description">
+            <span class="clip">{{ receipt.description }}</span>
+            <small class="clip">Grund: {{ receipt.reason }}</small>
+          </td>
+          <td class="method">{{ paymentMethodLabel[receipt.paymentMethod] }}</td>
+          <td class="amount">
+            {{ formatCents(receipt.amountCents) }}
+            <small>{{ vatRateLabel[receipt.vatRate] }}</small>
+          </td>
+          <td class="file">
+            <button
+              type="button"
+              class="button secondary pdf"
+              :aria-label="`PDF von ${receipt.number} herunterladen`"
+              :disabled="pdfBusyId === receipt.id"
+              :aria-busy="pdfBusyId === receipt.id"
+              @click="emit('pdf', receipt)"
+            >
+              <AppIcon name="download" />PDF
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </section>
 </template>
 
 <style scoped>
-.table-wrapper {
-  overflow-x: auto;
+/* Maßgeblich ist die Breite der Liste, nicht die des Fensters: links steht am Rechner die Navigation */
+.receipt-list {
+  container-type: inline-size;
 }
 
 table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
+  display: block;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 caption {
-  text-align: left;
-  padding-bottom: 0.75rem;
-  color: var(--muted);
-}
-
-th,
-td {
-  padding: 0.65rem 0.75rem;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--border);
-}
-
-th {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-tbody tr:hover {
-  background: var(--row-hover);
-}
-
-small {
   display: block;
-  color: var(--muted);
-  font-size: 0.8rem;
+  padding: 8px 8px 12px;
+  color: var(--text-2);
+  font-weight: 500;
+  text-align: left;
 }
 
-.number a {
-  color: var(--accent);
+thead {
+  display: none;
 }
 
-.pdf {
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--accent);
-  cursor: pointer;
+tbody {
+  display: block;
 }
 
-.visually-hidden {
+/* Schmal: jede Zeile in zwei Zeilen, links wer und was, rechts der Betrag */
+tr {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 12px 8px;
+  border-radius: var(--radius-field);
+}
+
+tbody tr + tr::before {
+  content: '';
   position: absolute;
-  width: 1px;
+  inset: 0 8px auto;
   height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  background: var(--border);
+}
+
+td {
+  padding: 0;
+}
+
+.payee {
+  grid-area: 1 / 1 / 2 / 4;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 500;
 }
 
 .number {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  font-weight: 600;
+  grid-area: 3 / 1;
+}
+
+.date {
+  grid-area: 3 / 2;
+}
+
+.type {
+  grid-area: 2 / 1 / 3 / 4;
 }
 
 .amount {
+  grid-area: 1 / 4;
+  color: var(--text);
+  font-weight: 600;
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.badge {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 600;
+.file {
+  grid-area: 2 / 4 / 4 / 5;
+  justify-self: end;
 }
 
-.badge.allgemein {
-  background: var(--badge-general-bg);
-  color: var(--badge-general-fg);
+.payee small,
+.amount small,
+.description,
+.method {
+  display: none;
 }
 
-.badge.ankauf {
-  background: var(--badge-purchase-bg);
-  color: var(--badge-purchase-fg);
-}
-
-.empty {
-  padding: 2rem;
-  text-align: center;
+.number,
+.date {
   color: var(--muted);
-  border: 1px dashed var(--border);
-  border-radius: 8px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Auf schmalen Bildschirmen wird jede Zeile zu einer Karte. */
-@media (max-width: 720px) {
-  thead {
-    display: none;
+.number a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Die ganze Zeile führt zum Beleg (UC-05, Schritt 5) */
+.number a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-field);
+}
+
+.number a:focus-visible {
+  box-shadow: none;
+}
+
+.number a:focus-visible::after {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.clip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+}
+
+.pdf {
+  position: relative; /* liegt über der Fläche, die zum Beleg führt */
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+
+@media (hover: hover) {
+  tbody tr:hover {
+    background: var(--surface-2);
+  }
+}
+
+tbody tr:active:not(:has(button:active)) {
+  background: var(--surface-3);
+}
+
+@container (max-width: 310px) {
+  .date {
+    grid-area: 4 / 1 / 5 / 4;
+  }
+}
+
+@container (min-width: 700px) {
+  table {
+    display: table;
+    width: 100%;
+    padding: 0 8px 8px;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
 
-  table,
-  caption,
-  tbody,
-  tr,
-  td {
-    display: block;
-    width: 100%;
+  caption {
+    display: table-caption;
+    padding: 0 0 12px;
+    font-size: 1rem;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tbody {
+    display: table-row-group;
   }
 
   tr {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    margin-bottom: 0.75rem;
-    padding: 0.25rem 0;
+    display: table-row;
+  }
+
+  /* im Tabellenlayout würde die Linie zu einer eigenen Zelle und verschöbe die Spalten */
+  tbody tr + tr::before {
+    display: none;
+  }
+
+  tbody tr:not(:last-child) td {
+    border-bottom: 1px solid var(--border);
+  }
+
+  :is(th, td) {
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  th {
+    height: 44px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1rem;
   }
 
   td {
-    border-bottom: none;
-    padding: 0.35rem 0.75rem;
+    color: var(--text-2);
   }
 
-  td::before {
-    content: attr(data-label);
-    display: block;
-    font-size: 0.7rem;
-    text-transform: uppercase;
+  tbody tr:last-child td:first-child {
+    border-bottom-left-radius: var(--radius-field);
+  }
+
+  tbody tr:last-child td:last-child {
+    border-bottom-right-radius: var(--radius-field);
+  }
+
+  /* Namen laufen über höchstens zwei Zeilen, der volle Text steht in der Detailansicht */
+  span.clip {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .pdf svg {
+    display: none;
+  }
+
+  .number a {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .number,
+  .date {
+    color: var(--text-2);
+  }
+
+  :is(th, td).amount {
+    text-align: right;
+  }
+
+  th.amount {
     color: var(--muted);
+    font-weight: 500;
   }
 
-  .amount {
-    text-align: left;
+  td.amount {
+    color: var(--text);
+  }
+
+  .payee small,
+  .amount small {
+    display: block;
+  }
+
+  .description:is(td) {
+    display: none;
+  }
+
+  th:nth-child(1) {
+    width: 128px;
+  }
+
+  th:nth-child(2) {
+    width: 104px;
+  }
+
+  th:nth-child(3) {
+    width: 106px;
+  }
+
+  th:is(:nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+
+  th:nth-child(7) {
+    width: 108px;
+  }
+
+  th:nth-child(8) {
+    width: 84px;
+  }
+
+  .file {
+    text-align: right;
+  }
+}
+
+@container (min-width: 860px) {
+  .description:is(td),
+  th:nth-child(5) {
+    display: table-cell;
+  }
+}
+
+@container (min-width: 1000px) {
+  .method:is(td),
+  th:nth-child(6) {
+    display: table-cell;
+    width: 112px;
   }
 }
 </style>

@@ -4,6 +4,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { login, register } from '@/api/auth'
 import { ApiError, ValidationError } from '@/api/http'
 import { setSession } from '@/auth'
+import FormField from '@/components/FormField.vue'
+import ReceiptStage from '@/components/ReceiptStage.vue'
 
 // UC-01: dieselbe Seite für Anmelden und Registrieren
 const props = defineProps<{ mode: 'login' | 'register' }>()
@@ -50,83 +52,127 @@ async function submit() {
 </script>
 
 <template>
-  <main class="container">
-    <h1>{{ isRegister ? 'Konto erstellen' : 'Anmelden' }}</h1>
-    <p class="hint">Mit Konto werden deine Belege gespeichert und erscheinen in deinem Verlauf.</p>
+  <main class="container auth">
+    <div class="column">
+      <h1>{{ isRegister ? 'Konto erstellen' : 'Anmelden' }}</h1>
+      <p class="lead">
+        Mit Konto werden deine Belege gespeichert und erscheinen in deinem Verlauf.
+      </p>
 
-    <form class="form auth-form" @submit.prevent="submit">
-      <label>
-        E-Mail
-        <input
-          v-model="form.email"
-          type="email"
-          name="email"
-          autocomplete="email"
-          required
-          :aria-invalid="!!errors.email"
-        />
-        <span v-if="errors.email" class="field-error" data-test="error-email">
-          {{ errors.email }}
-          <RouterLink v-if="isRegister" to="/anmelden">Zur Anmeldung</RouterLink>
-        </span>
-      </label>
+      <form class="form" @submit.prevent="submit">
+        <FormField label="E-Mail" name="email" :error="errors.email">
+          <input
+            v-model="form.email"
+            type="email"
+            name="email"
+            autocomplete="email"
+            required
+            :aria-invalid="!!errors.email"
+          />
+          <template #error-link>
+            <RouterLink v-if="isRegister" to="/anmelden">Zur Anmeldung</RouterLink>
+          </template>
+        </FormField>
 
-      <label>
-        Passwort
-        <input
-          v-model="form.password"
-          type="password"
+        <FormField
+          label="Passwort"
           name="password"
-          :autocomplete="isRegister ? 'new-password' : 'current-password'"
-          required
-          :minlength="isRegister ? 8 : undefined"
-          :aria-invalid="!!errors.password"
-        />
-        <small v-if="isRegister">Mindestens 8 Zeichen</small>
-        <span v-if="errors.password" class="field-error" data-test="error-password">
-          {{ errors.password }}
-        </span>
-      </label>
+          :hint="isRegister ? 'Mindestens 8 Zeichen' : undefined"
+          :error="errors.password"
+        >
+          <input
+            v-model="form.password"
+            type="password"
+            name="password"
+            :autocomplete="isRegister ? 'new-password' : 'current-password'"
+            required
+            :minlength="isRegister ? 8 : undefined"
+            :aria-invalid="!!errors.password"
+          />
+        </FormField>
 
-      <label v-if="isRegister">
-        Passwort wiederholen
-        <input
-          v-model="form.passwordRepeat"
-          type="password"
+        <FormField
+          v-if="isRegister"
+          label="Passwort wiederholen"
           name="passwordRepeat"
-          autocomplete="new-password"
-          required
-          :aria-invalid="!!errors.passwordRepeat"
-        />
-        <span v-if="errors.passwordRepeat" class="field-error" data-test="error-passwordRepeat">
-          {{ errors.passwordRepeat }}
-        </span>
-      </label>
+          :error="errors.passwordRepeat"
+        >
+          <input
+            v-model="form.passwordRepeat"
+            type="password"
+            name="passwordRepeat"
+            autocomplete="new-password"
+            required
+            :aria-invalid="!!errors.passwordRepeat"
+          />
+        </FormField>
 
-      <p v-if="message" class="status error" role="alert" data-test="message">{{ message }}</p>
+        <p v-if="message" class="status error" role="alert" data-test="message">{{ message }}</p>
 
-      <button type="submit" :disabled="busy">
-        {{ isRegister ? 'Konto erstellen' : 'Anmelden' }}
-      </button>
-    </form>
+        <button type="submit" class="button" :disabled="busy" :aria-busy="busy">
+          {{ isRegister ? 'Konto erstellen' : 'Anmelden' }}
+        </button>
+      </form>
 
-    <div class="actions">
-      <RouterLink v-if="isRegister" to="/anmelden">Schon ein Konto? Anmelden</RouterLink>
-      <RouterLink v-else to="/registrieren" data-test="to-register">Konto erstellen</RouterLink>
-      <RouterLink to="/belege/neu?typ=allgemein" class="button secondary" data-test="guest">
-        Als Gast fortfahren
-      </RouterLink>
+      <div class="others">
+        <p>
+          {{ isRegister ? 'Schon ein Konto?' : 'Noch kein Konto?' }}
+          <RouterLink v-if="isRegister" to="/anmelden">Anmelden</RouterLink>
+          <RouterLink v-else to="/registrieren" data-test="to-register">Konto erstellen</RouterLink>
+        </p>
+        <RouterLink to="/belege/neu?typ=allgemein" class="button secondary" data-test="guest">
+          Als Gast fortfahren
+        </RouterLink>
+      </div>
     </div>
+    <ReceiptStage class="stage" />
   </main>
 </template>
 
 <style scoped>
-.auth-form {
-  max-width: 420px;
+.column {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
 }
 
-.actions {
-  align-items: center;
-  margin-top: 1.5rem;
+.form {
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.others {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-strong);
+  text-align: center;
+}
+
+.others a:not(.button) {
+  display: inline-block;
+  padding: 10px 4px;
+  font-weight: 600;
+}
+
+@media (max-width: 899.98px) {
+  .stage {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .auth {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 48px;
+    min-height: calc(100dvh - 64px);
+  }
+
+  .stage {
+    height: 100%;
+  }
 }
 </style>
