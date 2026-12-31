@@ -53,7 +53,8 @@ Alle Aufrufe laufen über `api/http.ts`, das den Token mitschickt, 400/409 als F
 
 ```text
 src/
-├── App.vue                     Rahmen mit Navigationsleiste und gemeinsamen Stilen
+├── App.vue                     Rahmen: Seitenleiste am Rechner, Leiste unten am Handy
+├── assets/main.css             Farben, Maße und gemeinsame Bausteine (hell und dunkel)
 ├── auth.ts                     Anmeldezustand (Token und E-Mail)
 ├── api/
 │   ├── http.ts                 fetch mit Token, Fehler als ValidationError/ApiError
@@ -61,14 +62,24 @@ src/
 │   ├── company.ts              Firmendaten und Logo
 │   └── receipts.ts             Belege, PDF, Gast-PDF
 ├── components/
+│   ├── AppIcon.vue             Linien-Symbole (Lucide)
+│   ├── FormField.vue           Ein Feld aller Formulare: Name, Hilfetext, Fehlermeldung
 │   ├── ReceiptForm.vue         Formular: neu, bearbeiten, Gast-PDF
-│   └── ReceiptList.vue         Belegliste (v-for), sortiert, mit Summe
+│   ├── ReceiptList.vue         Belegliste (v-for), sortiert, mit Summe
+│   └── ReceiptStage.vue        Musterbeleg auf Startseite und Anmeldung
 ├── views/                      Startseite, Anmeldung, Firmendaten, Verlauf, Detailansicht
 ├── data/sampleReceipts.ts      Beispielbelege für die Tests
 ├── router/index.ts             Routen und Router-Guard
 ├── types/receipt.ts            TypeScript-Typen von Receipt und CompanyProfile
-└── utils/                      Formatierung (Euro, Datum) und Datei-Download
+└── utils/                      Formatierung (Euro, Datum), Datei-Download, Fokus auf Fehler
 ```
+
+## Gestaltung
+
+- Farben, Radien und Abstände stehen als CSS-Variablen in `src/assets/main.css`. Seiten nutzen diese statt eigener Werte.
+- Tannengrün gefüllt ist nur die Hauptaktion, Rot nur, was abmeldet oder löscht, und Fehler.
+- Karten sind flach ohne Rand, Knöpfe sind Pillen, Tippflächen mindestens 44 px hoch.
+- Hell oder dunkel folgt dem Gerät. Schrift: Inter (`src/assets/fonts`, Lizenz liegt daneben).
 
 ## Lokal starten
 
