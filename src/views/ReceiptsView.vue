@@ -63,16 +63,13 @@ onMounted(loadReceipts)
 <template>
   <main class="container">
     <div class="page-head">
-      <div>
-        <h1>Meine Belege</h1>
-        <p class="lead">Alle gespeicherten Eigenbelege, neueste zuerst.</p>
-      </div>
+      <div><h1>Meine Belege</h1></div>
       <nav class="actions" aria-label="Neuer Beleg">
         <RouterLink class="button" to="/belege/neu?typ=allgemein">
-          <AppIcon name="plus" />Neuer Eigenbeleg
+          <AppIcon name="plus" /><span><span class="word">Neuer </span>Eigenbeleg</span>
         </RouterLink>
         <RouterLink class="button secondary" to="/belege/neu?typ=ankauf">
-          <AppIcon name="tag" />Neuer Ankaufbeleg
+          <AppIcon name="plus" /><span><span class="word">Neuer </span>Ankaufbeleg</span>
         </RouterLink>
       </nav>
     </div>
@@ -82,7 +79,7 @@ onMounted(loadReceipts)
     <p v-if="pdfError" class="status error" role="alert">{{ pdfError }}</p>
 
     <p v-if="loading" class="status loading" role="status" data-test="loading">
-      Belege werden geladen … Beim ersten Aufruf kann das bis zu einer Minute dauern.
+      Belege werden geladen … Das kann bis zu 1 Minute dauern.
     </p>
     <div v-else-if="error" class="status error" role="alert" data-test="error">
       <div>
@@ -102,26 +99,21 @@ onMounted(loadReceipts)
         <label class="tool search">
           <AppIcon name="search" />
           <span class="visually-hidden">Suche</span>
-          <input
-            v-model="filter.search"
-            type="search"
-            name="search"
-            placeholder="Nummer, Empfänger oder Beschreibung"
-          />
+          <input v-model="filter.search" type="search" name="search" placeholder="Suchen …" />
         </label>
         <label class="tool type">
-          <span>Belegart</span>
+          <span class="visually-hidden">Belegart</span>
           <select v-model="filter.type" name="type">
-            <option value="">Alle</option>
+            <option value="">Alle Belegarten</option>
             <option value="ALLGEMEIN">Allgemein</option>
             <option value="ANKAUF">Ankauf</option>
           </select>
         </label>
-        <label class="tool">
+        <label class="tool date">
           <span>Von</span>
           <input v-model="filter.from" type="date" name="from" />
         </label>
-        <label class="tool">
+        <label class="tool date">
           <span>Bis</span>
           <input v-model="filter.to" type="date" name="to" />
         </label>
@@ -160,11 +152,6 @@ onMounted(loadReceipts)
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.search,
-.type {
-  grid-column: 1 / -1;
-}
-
 .tool :is(input, select) {
   flex: 1;
   width: 100%;
@@ -184,8 +171,33 @@ onMounted(loadReceipts)
   filter: grayscale(1);
 }
 
-.tool ::-webkit-calendar-picker-indicator {
-  margin-left: 0;
+/* Handy: der ganze Filter öffnet den Kalender, das Symbol braucht keinen Platz */
+@media (max-width: 480px) {
+  .date {
+    position: relative;
+  }
+
+  .date ::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+
+  .word {
+    display: none;
+  }
+
+  .page-head .actions {
+    gap: 8px;
+    width: 100%;
+  }
+
+  .page-head .button {
+    flex: 1 1 0;
+    padding: 8px;
+  }
 }
 
 .tool select {
@@ -202,7 +214,7 @@ onMounted(loadReceipts)
   opacity: 1;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 350px) {
   .tool {
     grid-column: 1 / -1;
   }
@@ -215,21 +227,19 @@ onMounted(loadReceipts)
   }
 
   .tool {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
   }
 
   .search {
-    flex-basis: 100%;
+    flex: 1 1 180px;
+  }
+
+  .type {
+    flex-basis: 172px;
   }
 
   .tool :is(input, select) {
     font-size: 0.875rem;
-  }
-}
-
-@media (min-width: 1200px) {
-  .search {
-    flex-basis: 260px;
   }
 }
 

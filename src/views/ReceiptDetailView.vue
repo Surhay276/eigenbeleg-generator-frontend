@@ -100,6 +100,29 @@ async function remove() {
             {{ receipt.type === 'ANKAUF' ? 'Ankaufbeleg' : 'Eigenbeleg' }} {{ receipt.number }}
           </h1>
         </div>
+        <div class="actions">
+          <button
+            type="button"
+            class="button"
+            data-test="pdf"
+            :disabled="busy === 'pdf'"
+            :aria-busy="busy === 'pdf'"
+            @click="downloadPdf"
+          >
+            <AppIcon name="download" />PDF herunterladen
+          </button>
+          <RouterLink :to="`/belege/${receipt.id}/bearbeiten`" class="button secondary">
+            <AppIcon name="edit" />Bearbeiten
+          </RouterLink>
+          <button
+            type="button"
+            class="button secondary remove"
+            data-test="delete"
+            @click="askDelete"
+          >
+            <AppIcon name="trash" />Löschen
+          </button>
+        </div>
       </div>
       <p v-if="notice?.saved" class="status success" role="status" data-test="saved">
         Beleg {{ notice.saved }} gespeichert.
@@ -108,7 +131,7 @@ async function remove() {
         Änderungen gespeichert.
       </p>
       <p v-if="receipt.type === 'ANKAUF'" class="status" data-test="sign-hint">
-        Drucke das PDF aus und lass es vom Verkäufer unterschreiben.
+        PDF drucken und vom Verkäufer unterschreiben lassen.
       </p>
       <p v-if="actionError" class="status error" role="alert" data-test="action-error">
         {{ actionError }}
@@ -161,29 +184,17 @@ async function remove() {
           </div>
           <div v-if="receipt.updatedAt">
             <dt>Zuletzt bearbeitet</dt>
-            <dd>{{ new Date(receipt.updatedAt).toLocaleString('de-DE') }}</dd>
+            <dd>
+              {{
+                new Date(receipt.updatedAt).toLocaleString('de-DE', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })
+              }}
+            </dd>
           </div>
         </dl>
       </article>
-
-      <div class="actions">
-        <button
-          type="button"
-          class="button"
-          data-test="pdf"
-          :disabled="busy === 'pdf'"
-          :aria-busy="busy === 'pdf'"
-          @click="downloadPdf"
-        >
-          <AppIcon name="download" />PDF herunterladen
-        </button>
-        <RouterLink :to="`/belege/${receipt.id}/bearbeiten`" class="button secondary">
-          <AppIcon name="edit" />Bearbeiten
-        </RouterLink>
-        <button type="button" class="button secondary remove" data-test="delete" @click="askDelete">
-          <AppIcon name="trash" />Löschen
-        </button>
-      </div>
 
       <dialog
         v-if="confirmDelete"
@@ -196,8 +207,7 @@ async function remove() {
       >
         <h2 id="confirm-title">Beleg wirklich löschen?</h2>
         <p id="confirm-text">
-          Belege können der Aufbewahrungspflicht unterliegen. Das Löschen lässt sich nicht
-          rückgängig machen.
+          Für Belege kann eine Aufbewahrungspflicht gelten. Löschen ist endgültig.
         </p>
         <div class="dialog-actions">
           <button type="button" class="button secondary" @click="closeDialog">Abbrechen</button>
@@ -259,8 +269,16 @@ dd {
   white-space: pre-line;
 }
 
-.actions {
-  margin-top: var(--stack);
+/* Handy: Hauptaktion über die ganze Breite, darunter die beiden anderen nebeneinander */
+@media (max-width: 480px) {
+  .actions {
+    width: 100%;
+  }
+
+  .actions > .secondary {
+    flex: 1 1 0;
+    padding: 8px 12px;
+  }
 }
 
 @media (min-width: 641px) {

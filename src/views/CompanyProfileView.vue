@@ -113,14 +113,11 @@ async function save() {
     <div class="page-head">
       <div>
         <h1>Firmendaten</h1>
-        <p class="lead">
-          Name und Anschrift erscheinen auf jedem gespeicherten Beleg. Spätere Änderungen gelten nur
-          für neue Belege.
-        </p>
+        <p class="lead">Erscheinen auf allen neuen Belegen.</p>
       </div>
     </div>
     <p v-if="isFirstSetup" class="status" data-test="first-setup">
-      Willkommen! Hinterlege zuerst deine Firmendaten, danach kannst du Belege speichern.
+      Willkommen! Hinterlege zuerst deine Firmendaten.
     </p>
     <p v-if="loading" class="status loading" role="status" data-test="loading">
       Firmendaten werden geladen …
@@ -141,16 +138,11 @@ async function save() {
         <FormField label="Inhaber (optional)" name="ownerName">
           <input v-model="form.ownerName" name="ownerName" maxlength="200" />
         </FormField>
-        <FormField
-          class="wide"
-          label="Anschrift"
-          name="address"
-          hint="Straße, PLZ und Ort, gern in mehreren Zeilen"
-          :error="errors.address"
-        >
+        <FormField class="wide" label="Anschrift" name="address" :error="errors.address">
           <textarea
             v-model="form.address"
             name="address"
+            placeholder="Straße, PLZ und Ort"
             rows="3"
             required
             maxlength="500"
@@ -177,6 +169,7 @@ async function save() {
         <FormField
           :label="`Nächste Nummer in ${year}`"
           name="nextNumber"
+          hint="Beginnt jedes Jahr wieder bei 1"
           :error="errors.nextNumber"
         >
           <input
@@ -197,7 +190,6 @@ async function save() {
             }}</strong
           >
         </p>
-        <p class="wide hint">Am 1. Januar beginnt die Zählung wieder bei 1.</p>
       </section>
 
       <section class="card form-section">
@@ -211,7 +203,7 @@ async function save() {
         <FormField
           label="Bilddatei (optional)"
           name="logo"
-          hint="PNG oder JPG, höchstens 1 MB. Ein Eigenbeleg braucht kein Logo."
+          hint="PNG oder JPG, höchstens 1 MB"
           :error="errors.logo"
         >
           <input
@@ -260,11 +252,6 @@ async function save() {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-}
-
-.next-number + .hint {
-  margin-top: -8px;
-  padding-left: 16px;
 }
 
 .logo-preview {

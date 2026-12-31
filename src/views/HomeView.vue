@@ -8,14 +8,11 @@ import ReceiptStage from '@/components/ReceiptStage.vue'
   <main class="container home">
     <div class="intro">
       <h1>Eigenbelege erstellen, wenn die Quittung fehlt</h1>
-      <p class="lead">
-        Parkautomat ohne Quittung, Trinkgeld oder Ankauf von privat: Hier erstellst du einen
-        vollständigen Eigenbeleg als PDF zum Ausdrucken und Unterschreiben.
-      </p>
+      <p class="lead">Eigenbeleg ausfüllen, PDF herunterladen, unterschreiben.</p>
 
       <section class="card">
         <h2>Als Gast fortfahren</h2>
-        <p class="text">Ohne Konto. Du erhältst das PDF, der Beleg wird aber nicht gespeichert.</p>
+        <p class="text">PDF ohne Konto, nichts wird gespeichert.</p>
         <div class="choices">
           <RouterLink class="choice" to="/belege/neu?typ=allgemein" data-test="guest-general">
             <span class="icon-tile"><AppIcon name="receipt" /></span>
@@ -32,19 +29,14 @@ import ReceiptStage from '@/components/ReceiptStage.vue'
 
       <section class="card">
         <h2>Mit Konto</h2>
-        <p class="text">
-          Belege werden gespeichert, fortlaufend nummeriert und tragen automatisch deine
-          Firmendaten.
-        </p>
+        <p class="text">Belege speichern und automatisch nummerieren.</p>
         <div class="actions">
           <RouterLink class="button" to="/anmelden">Anmelden</RouterLink>
           <RouterLink class="button secondary" to="/registrieren">Konto erstellen</RouterLink>
         </div>
       </section>
 
-      <p class="hint">
-        Hochschulprojekt mit fiktiven Testdaten. Die Anwendung ersetzt keine Steuerberatung.
-      </p>
+      <p class="hint">Hochschulprojekt mit Testdaten, keine Steuerberatung.</p>
     </div>
     <ReceiptStage class="stage" />
   </main>

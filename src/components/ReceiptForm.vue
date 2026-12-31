@@ -103,10 +103,9 @@ const labels = computed(() =>
         payment: 'Kauf',
         paymentDate: 'Kaufdatum',
         payeeName: 'Name des Verkäufers',
-        payeeNameHelp: 'Von wem hast du die Ware gekauft?',
         payeeAddress: 'Anschrift des Verkäufers',
         description: 'Gekaufter Artikel',
-        descriptionHelp: 'Möglichst mit Modell oder Seriennummer',
+        descriptionExample: 'Modell, Seriennummer …',
         amount: 'Kaufpreis (brutto, in Euro)',
       }
     : {
@@ -116,10 +115,9 @@ const labels = computed(() =>
         payment: 'Zahlung',
         paymentDate: 'Datum der Zahlung',
         payeeName: 'Zahlungsempfänger',
-        payeeNameHelp: 'Wer hat das Geld bekommen?',
         payeeAddress: 'Anschrift des Empfängers (empfohlen)',
         description: 'Art der Aufwendung',
-        descriptionHelp: 'Wofür war die Zahlung, z. B. Parkgebühr Kundentermin?',
+        descriptionExample: 'z. B. Parkgebühr Kundentermin',
         amount: 'Betrag (brutto, in Euro)',
       },
 )
@@ -214,7 +212,7 @@ async function save() {
       </div>
       <nav v-if="!isEdit" class="type-switch" aria-label="Belegart">
         <RouterLink to="/belege/neu?typ=allgemein" :class="{ active: !isPurchase }">
-          Allgemeiner Eigenbeleg
+          Allgemein
         </RouterLink>
         <RouterLink to="/belege/neu?typ=ankauf" :class="{ active: isPurchase }">
           Ankauf von Privat
@@ -224,15 +222,14 @@ async function save() {
 
     <p v-if="isGuest" class="status" data-test="guest-hint">
       <span>
-        Du nutzt die Seite als Gast. Der Beleg wird nicht gespeichert und erscheint in keinem
-        Verlauf.
-        <RouterLink to="/anmelden?weiter=/belege/neu">Melde dich an</RouterLink> oder
-        <RouterLink to="/registrieren">registriere dich</RouterLink>, um Belege zu speichern.
+        Der Beleg wird nicht gespeichert.
+        <RouterLink to="/anmelden?weiter=/belege/neu">Anmelden</RouterLink> oder
+        <RouterLink to="/registrieren">registrieren</RouterLink>
       </span>
     </p>
     <p v-if="profileMissing" class="status error" role="alert" data-test="profile-missing">
       <span>
-        Bevor du Belege speichern kannst, hinterlege bitte deine
+        Hinterlege zuerst deine
         <RouterLink
           :to="`/einstellungen/firma?weiter=/belege/neu?typ=${isPurchase ? 'ankauf' : 'allgemein'}`"
         >
@@ -245,12 +242,7 @@ async function save() {
     <form v-else class="form" @submit.prevent="save">
       <section v-if="isGuest" class="card form-section two">
         <h2>Aussteller</h2>
-        <FormField
-          label="Name des Ausstellers"
-          name="issuerName"
-          hint="Du oder deine Firma, erscheint oben auf dem PDF"
-          :error="errors.issuerName"
-        >
+        <FormField label="Name des Ausstellers" name="issuerName" :error="errors.issuerName">
           <input
             v-model="form.issuerName"
             name="issuerName"
@@ -259,12 +251,7 @@ async function save() {
             :aria-invalid="!!errors.issuerName"
           />
         </FormField>
-        <FormField
-          label="Belegnummer (optional)"
-          name="number"
-          hint="Leer lassen, wenn das PDF keine Nummer tragen soll"
-          :error="errors.number"
-        >
+        <FormField label="Belegnummer (optional)" name="number" :error="errors.number">
           <input
             v-model="form.number"
             name="number"
@@ -277,12 +264,12 @@ async function save() {
           class="wide"
           label="Anschrift des Ausstellers"
           name="issuerAddress"
-          hint="Straße, PLZ und Ort"
           :error="errors.issuerAddress"
         >
           <textarea
             v-model="form.issuerAddress"
             name="issuerAddress"
+            placeholder="Straße, PLZ und Ort"
             rows="2"
             maxlength="500"
             required
@@ -293,7 +280,7 @@ async function save() {
           class="wide"
           label="Logo (optional)"
           name="logo"
-          hint="PNG oder JPG, höchstens 1 MB. Wird nicht gespeichert."
+          hint="PNG oder JPG, höchstens 1 MB"
           :error="errors.logo"
         >
           <input
@@ -308,12 +295,7 @@ async function save() {
 
       <section class="card form-section">
         <h2>{{ labels.payee }}</h2>
-        <FormField
-          :label="labels.payeeName"
-          name="payeeName"
-          :hint="labels.payeeNameHelp"
-          :error="errors.payeeName"
-        >
+        <FormField :label="labels.payeeName" name="payeeName" :error="errors.payeeName">
           <input
             v-model="form.payeeName"
             name="payeeName"
@@ -322,15 +304,11 @@ async function save() {
             :aria-invalid="!!errors.payeeName"
           />
         </FormField>
-        <FormField
-          :label="labels.payeeAddress"
-          name="payeeAddress"
-          hint="Straße, PLZ und Ort"
-          :error="errors.payeeAddress"
-        >
+        <FormField :label="labels.payeeAddress" name="payeeAddress" :error="errors.payeeAddress">
           <textarea
             v-model="form.payeeAddress"
             name="payeeAddress"
+            placeholder="Straße, PLZ und Ort"
             rows="2"
             maxlength="500"
             :required="isPurchase"
@@ -341,15 +319,11 @@ async function save() {
 
       <section class="card form-section">
         <h2>{{ labels.purpose }}</h2>
-        <FormField
-          :label="labels.description"
-          name="description"
-          :hint="labels.descriptionHelp"
-          :error="errors.description"
-        >
+        <FormField :label="labels.description" name="description" :error="errors.description">
           <input
             v-model="form.description"
             name="description"
+            :placeholder="labels.descriptionExample"
             required
             maxlength="500"
             :aria-invalid="!!errors.description"
@@ -358,7 +332,6 @@ async function save() {
         <FormField
           label="Grund für den fehlenden Originalbeleg"
           name="reason"
-          hint="Z. B. „Parkautomat gab keine Quittung aus“"
           :error="errors.reason"
         >
           <textarea
@@ -379,7 +352,6 @@ async function save() {
           class="wide"
           :label="labels.amount"
           name="amountCents"
-          hint="Der Betrag, der tatsächlich bezahlt wurde"
           :error="errors.amountCents"
         >
           <input
@@ -398,11 +370,10 @@ async function save() {
               {{ label }}
             </option>
           </select>
-          <template #hint>
-            <span v-if="isPurchase && form.vatRate !== 'OHNE_UST'" data-test="vat-hint"
+          <template v-if="isPurchase && form.vatRate !== 'OHNE_UST'" #hint>
+            <span data-test="vat-hint"
               >Bei Privatpersonen fällt in der Regel keine Umsatzsteuer an.</span
             >
-            <template v-else>Im Betrag enthaltene Umsatzsteuer</template>
           </template>
         </FormField>
         <FormField label="Zahlungsart" name="paymentMethod" :error="errors.paymentMethod">
@@ -416,12 +387,7 @@ async function save() {
             </option>
           </select>
         </FormField>
-        <FormField
-          :label="labels.paymentDate"
-          name="paymentDate"
-          hint="Wann wurde bezahlt? Darf nicht in der Zukunft liegen."
-          :error="errors.paymentDate"
-        >
+        <FormField :label="labels.paymentDate" name="paymentDate" :error="errors.paymentDate">
           <input
             v-model="form.paymentDate"
             name="paymentDate"
@@ -431,12 +397,7 @@ async function save() {
             :aria-invalid="!!errors.paymentDate"
           />
         </FormField>
-        <FormField
-          label="Ausstellungsdatum"
-          name="issueDate"
-          hint="Wann stellst du den Eigenbeleg aus? Meist heute."
-          :error="errors.issueDate"
-        >
+        <FormField label="Ausstellungsdatum" name="issueDate" :error="errors.issueDate">
           <input
             v-model="form.issueDate"
             name="issueDate"
@@ -453,17 +414,13 @@ async function save() {
       <p v-if="guestDone" class="status success" role="status" data-test="guest-done">
         <span>
           PDF erstellt, nicht gespeichert.
-          <template v-if="isPurchase"
-            >Drucke es aus und lass es vom Verkäufer unterschreiben.
-          </template>
-          <RouterLink to="/registrieren">Konto anlegen</RouterLink>, um Belege künftig zu speichern.
+          <template v-if="isPurchase">Drucken und vom Verkäufer unterschreiben lassen. </template>
+          <RouterLink to="/registrieren">Konto anlegen</RouterLink>
         </span>
       </p>
 
       <div class="form-footer">
-        <p v-if="saving" class="hint" data-test="saving">
-          Beim ersten Aufruf kann das bis zu einer Minute dauern.
-        </p>
+        <p v-if="saving" class="hint" data-test="saving">Das kann bis zu 1 Minute dauern.</p>
         <button
           type="submit"
           class="button"

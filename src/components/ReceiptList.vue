@@ -72,11 +72,9 @@ const summary = computed(() => {
           </td>
           <td class="payee">
             <span class="clip">{{ receipt.payeeName }}</span>
-            <small v-if="receipt.payeeAddress" class="clip">{{ receipt.payeeAddress }}</small>
           </td>
           <td class="description">
             <span class="clip">{{ receipt.description }}</span>
-            <small class="clip">Grund: {{ receipt.reason }}</small>
           </td>
           <td class="method">{{ paymentMethodLabel[receipt.paymentMethod] }}</td>
           <td class="amount">
@@ -92,7 +90,7 @@ const summary = computed(() => {
               :aria-busy="pdfBusyId === receipt.id"
               @click="emit('pdf', receipt)"
             >
-              <AppIcon name="download" />PDF
+              <AppIcon name="download" /><span>PDF</span>
             </button>
           </td>
         </tr>
@@ -130,13 +128,13 @@ tbody {
   display: block;
 }
 
-/* Schmal: jede Zeile in zwei Zeilen, links wer und was, rechts der Betrag */
+/* Schmal: links Name, darunter Nummer und Datum, rechts Betrag und Art, außen das PDF */
 tr {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 2px 8px;
+  gap: 2px 6px;
   padding: 12px 8px;
   border-radius: var(--radius-field);
 }
@@ -161,15 +159,16 @@ td {
 }
 
 .number {
-  grid-area: 3 / 1;
+  grid-area: 2 / 1;
 }
 
 .date {
-  grid-area: 3 / 2;
+  grid-area: 2 / 2;
 }
 
 .type {
-  grid-area: 2 / 1 / 3 / 4;
+  grid-area: 2 / 4;
+  text-align: right;
 }
 
 .amount {
@@ -182,11 +181,9 @@ td {
 }
 
 .file {
-  grid-area: 2 / 4 / 4 / 5;
-  justify-self: end;
+  grid-area: 1 / 5 / 3 / 6;
 }
 
-.payee small,
 .amount small,
 .description,
 .method {
@@ -196,7 +193,7 @@ td {
 .number,
 .date {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -240,8 +237,13 @@ small {
 .pdf {
   position: relative; /* liegt über der Fläche, die zum Beleg führt */
   min-height: 44px;
-  padding: 0 14px;
+  min-width: 44px;
+  padding: 0;
   font-size: 0.875rem;
+}
+
+.pdf span {
+  display: none;
 }
 
 @media (hover: hover) {
@@ -254,9 +256,9 @@ tbody tr:active:not(:has(button:active)) {
   background: var(--surface-3);
 }
 
-@container (max-width: 310px) {
+@container (max-width: 340px) {
   .date {
-    grid-area: 4 / 1 / 5 / 4;
+    grid-area: 3 / 1 / 4 / 4;
   }
 }
 
@@ -335,8 +337,16 @@ tbody tr:active:not(:has(button:active)) {
     white-space: normal;
   }
 
+  .pdf {
+    padding: 0 14px;
+  }
+
   .pdf svg {
     display: none;
+  }
+
+  .pdf span {
+    display: inline;
   }
 
   .number a {
@@ -344,9 +354,14 @@ tbody tr:active:not(:has(button:active)) {
     font-weight: 500;
   }
 
+  .type {
+    text-align: left;
+  }
+
   .number,
   .date {
     color: var(--text-2);
+    font-size: inherit;
   }
 
   :is(th, td).amount {
@@ -362,7 +377,6 @@ tbody tr:active:not(:has(button:active)) {
     color: var(--text);
   }
 
-  .payee small,
   .amount small {
     display: block;
   }

@@ -55,9 +55,6 @@ async function submit() {
   <main class="container auth">
     <div class="column">
       <h1>{{ isRegister ? 'Konto erstellen' : 'Anmelden' }}</h1>
-      <p class="lead">
-        Mit Konto werden deine Belege gespeichert und erscheinen in deinem Verlauf.
-      </p>
 
       <form class="form" @submit.prevent="submit">
         <FormField label="E-Mail" name="email" :error="errors.email">
